@@ -4,15 +4,13 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-packageExtensionsChecksum: 927df6d2a6c3d4ba535365d95fb9b990
-
 importers:
 
   .:
     dependencies:
       '@ant-design/agentic-ui':
-        specifier: 2.31.2
-        version: 2.31.2(@emotion/is-prop-valid@1.4.0)(@types/react@19.2.14)(rc-field-form@2.7.1(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        specifier: 2.31.3
+        version: 2.31.3(@emotion/is-prop-valid@1.4.0)(@types/react@19.2.14)(rc-field-form@2.7.1(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       antd:
         specifier: ^6.3.0
         version: 6.3.6(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -47,8 +45,8 @@ importers:
 
 packages:
 
-  '@ant-design/agentic-ui@2.31.2':
-    resolution: {integrity: sha512-+A4/17i/3Rtv3vcsOygXvl+Z1oDuFKniBMIt7593lJag4+iQ6xDg5oez+J3oM+2XTlkyaVDQW2hLqmHLxl7q0w==}
+  '@ant-design/agentic-ui@2.31.3':
+    resolution: {integrity: sha512-KfGagz5gpNtP76fllLNU4g4CBwyBrHkP+Ql69rbPZlVNTIknGAE1NpEyKIra7AyLJ5kKR/s+yksMtSiGnrOvaw==}
     peerDependencies:
       react: '>=16.9.0'
       react-dom: '>=16.9.0'
@@ -2746,7 +2744,7 @@ packages:
 
 snapshots:
 
-  '@ant-design/agentic-ui@2.31.2(@emotion/is-prop-valid@1.4.0)(@types/react@19.2.14)(rc-field-form@2.7.1(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
+  '@ant-design/agentic-ui@2.31.3(@emotion/is-prop-valid@1.4.0)(@types/react@19.2.14)(rc-field-form@2.7.1(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
     dependencies:
       '@ant-design/cssinjs': 1.24.0(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@ant-design/icons': 5.6.1(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
