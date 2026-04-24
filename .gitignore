@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.env*
+*.log
+.DS_Store
+
+# keep the generated analyzer HTML checked in for reviewers
+!analyze-report/
