@@ -38,10 +38,29 @@
 
 说明 Galacean Effects 动画运行时也被默认打进所有消费者的 bundle，不管消费者是否使用。
 
-交互式 treemap 位于 `analyze-report/client.html`（由 `webpack-bundle-analyzer` 生成）。**GitHub 不会直接渲染 HTML**，请下载到本地浏览器打开。treemap 里占据主导的是：
+交互式 treemap 位于 `analyze-report/client-before-fix.html`（由 `webpack-bundle-analyzer` 生成）。**GitHub 不会直接渲染 HTML**，请下载到本地浏览器打开。treemap 里占据主导的是：
 
 - `@ant-design/agentic-ui/dist/Components/lotties/`
 - `@ant-design/agentic-ui/dist/Components/Robot/lotties/`
+
+## 下游 workaround 实测：`sideEffects: false` **无效**
+
+本仓库也实测了下文提到的"pnpm `packageExtensions` 注入 `sideEffects: false`"这个常见 workaround。结论：**完全不起作用，bundle 大小无任何变化。**
+
+对比（同一个 demo，唯一差别是 `pnpm.packageExtensions` 注入了 `sideEffects: false` 并 `pnpm install --force`）：
+
+| 指标 | 原始构建 | 加 `sideEffects: false` 补丁后 |
+|---|---|---|
+| `.next/static/chunks/` 合计 | 29 MB | **29 MB**（无变化） |
+| 最大单个 chunk | 4.3 MB | 4.2 MB（仅文件 hash 字符差异） |
+| chunks 数量 | ~190 | 190 |
+| Top 8 chunk 大小序列 | 4.3/3.4/3.0/2.3/1.7×4 | 4.2/3.4/3.0/2.3/1.7×4（**完全一致**） |
+
+原始产物见 `analyze-report/client-before-fix.html`；加补丁后产物见 `analyze-report/client-after-packageextensions.html`。
+
+**解读**：`sideEffects: false` 只让 tree-shaker 放心删除**从未被 import 的**模块。但 Lottie 目录被拉进 bundle 的路径并不是"未被 import"——agentic-ui 内部某处（最可能是 `Components/index.js` 或 `MarkdownEditor` / `TaskList` 等组件的实现）**直接 import 了 Lottie 资源**作为加载/占位动画。tree-shaker 看到"有 import 就是在被使用"，`sideEffects` 声明救不了。
+
+这意味着：**仅靠 `sideEffects` 修复上游是不够的**，必须配合下文"建议的修复"里的第 2 条（`exports` 子路径）或第 3 条（Lottie 运行时懒加载）才能真正让未使用 Lottie 的消费者不打包 Lottie。
 
 ## 复现步骤
 
@@ -76,7 +95,7 @@ import { TaskList } from '@ant-design/agentic-ui';
 
 ## 建议的修复（按 ROI 排序）
 
-### 1. 🟢 一行修复：在 `package.json` 声明 `sideEffects`
+### 1. 🟡 声明 `sideEffects`（必要但不充分）
 
 ```json
 {
@@ -84,9 +103,9 @@ import { TaskList } from '@ant-design/agentic-ui';
 }
 ```
 
-（保留 CSS 作为例外，避免样式文件被误摇掉。）
+这是 ES Module tree-shaking 的基础卫生要求，建议上游无论如何都加上。**但本仓库已实测：仅靠这一项下游仍然摇不掉 Lottie**（见上文"下游 workaround 实测"章节）。真正的收益要跟下面第 2 条或第 3 条配合才能体现。
 
-这一行改动就能让下游项目的 tree-shaker 放心摇掉未使用的 Lottie 子模块，预计可为大多数只用核心组件的消费者直接省下 ~16 MB。**建议优先发一个 patch 版本**，ROI 极高。
+原因：Lottie 资源**并非"无人引用"**，而是被 barrel 链上某个被使用的组件（推测是 `Components/index.js` 或 `MarkdownEditor` / `TaskList` 等）**显式 import** 过。tree-shaker 看到 import 就保留——`sideEffects: false` 只放行"没人用的模块"的摘除权，并不动"被用的模块"。
 
 ### 2. 🟢 新增 `exports` 字段，支持子路径 import
 
@@ -140,17 +159,25 @@ export default function LoadingLottie() {
 
 即使只做这一条，预期 16 MB → 2 MB 以下。
 
-## 下游项目目前采用的 workaround
+## 下游可行的 workaround（鉴于 `sideEffects` 补丁无效）
 
-在 pnpm monorepo 里，修改 `pnpm-workspace.yaml`：
+既然本仓库已经实测证明 `packageExtensions: sideEffects: false` 不起作用，下游若想在上游修复前就减体积，可选路径有：
 
-```yaml
-packageExtensions:
-  '@ant-design/agentic-ui':
-    sideEffects: false
-```
+1. **构建器 alias / module replacement**（推荐）。通过 webpack `NormalModuleReplacementPlugin` 或 Turbopack `resolveAlias`，把 `@ant-design/agentic-ui/dist/Components/lotties/**` 和 `.../Robot/lotties/**` 指向一个空 stub 模块。**前提是消费者确实不渲染任何 Lottie 组件**，否则运行时会报错。
 
-这只是下游打的补丁，并不理想——其他包管理器（npm、yarn）的消费者没有等价机制。根本解决还是需要上游在 `package.json` 里声明 `sideEffects`。
+   Turbopack 示例（Next 16 `next.config.mjs`）：
+   ```js
+   turbopack: {
+     resolveAlias: {
+       '@ant-design/agentic-ui/dist/Components/lotties': './stubs/empty-lottie.js',
+       '@ant-design/agentic-ui/dist/Components/Robot/lotties': './stubs/empty-lottie.js',
+     },
+   },
+   ```
+
+2. **patch-package**。手动 patch `@ant-design/agentic-ui` 的 `dist/index.js`，删除 `export * from './Components/lotties'` 等 re-export 行。跨重装持久化需要 `patch-package` + `postinstall`。
+
+3. **只能等上游**。根本解决见下面"建议的修复"第 2、3 条。
 
 ## 上游修复后的验证方法
 
